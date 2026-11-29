@@ -5550,22 +5550,14 @@ impl Player {
         {
             self.release_shoulders();
         }
-        let scales_with_difficulty = match damage_type.scaling {
-            DamageScaling::Never => false,
-            DamageScaling::Always => true,
-            DamageScaling::WhenCausedByLivingNonPlayer => cause.is_some_and(|cause| {
-                cause.get_living_entity().is_some() && cause.get_player().is_none()
-            }),
-        };
-        let mut amount = amount;
-        if scales_with_difficulty {
-            amount = match self.world().level_info.load().difficulty {
-                Difficulty::Peaceful => 0.0,
-                Difficulty::Easy => (amount / 2.0 + 1.0).min(amount),
-                Difficulty::Normal => amount,
-                Difficulty::Hard => amount * 3.0 / 2.0,
-            };
-        }
+        let is_living_non_player_cause =
+            cause.is_some_and(|c| c.get_living_entity().is_some() && c.get_player().is_none());
+        let amount = scale_damage_by_difficulty(
+            amount,
+            damage_type.scaling,
+            self.world().level_info.load().difficulty,
+            is_living_non_player_cause,
+        );
         if amount == 0.0 {
             return false;
         }
@@ -10122,5 +10114,85 @@ mod tests {
         write_last_death_location(&mut nbt, &"Not A Valid Dimension!".to_string(), &pos);
 
         assert_eq!(read_last_death_location(&nbt), None);
+    }
+}
+
+
+fn scale_damage_by_difficulty(
+    amount: f32,
+    scaling: DamageScaling,
+    difficulty: Difficulty,
+    is_living_non_player_cause: bool,
+) -> f32 {
+    let scales = match scaling {
+        DamageScaling::Never => false,
+        DamageScaling::Always => true,
+        DamageScaling::WhenCausedByLivingNonPlayer => is_living_non_player_cause,
+    };
+    if !scales {
+        return amount;
+    }
+    match difficulty {
+        Difficulty::Peaceful => 0.0,
+        Difficulty::Easy => (amount / 2.0 + 1.0).min(amount),
+        Difficulty::Normal => amount,
+        Difficulty::Hard => amount * 3.0 / 2.0,
+    }
+}
+
+#[cfg(test)]
+mod difficulty_scaling_tests {
+    use super::scale_damage_by_difficulty;
+    use pumpkin_data::damage::DamageScaling;
+    use pumpkin_util::Difficulty;
+
+    #[test]
+    fn scales_always_by_difficulty() {
+        assert_eq!(
+            scale_damage_by_difficulty(10.0, DamageScaling::Always, Difficulty::Peaceful, false),
+            0.0
+        );
+        assert_eq!(
+            scale_damage_by_difficulty(10.0, DamageScaling::Always, Difficulty::Easy, false),
+            6.0
+        );
+        assert_eq!(
+            scale_damage_by_difficulty(1.0, DamageScaling::Always, Difficulty::Easy, false),
+            1.0
+        );
+        assert_eq!(
+            scale_damage_by_difficulty(10.0, DamageScaling::Always, Difficulty::Normal, false),
+            10.0
+        );
+        assert_eq!(
+            scale_damage_by_difficulty(10.0, DamageScaling::Always, Difficulty::Hard, false),
+            15.0
+        );
+    }
+
+    #[test]
+    fn never_and_non_living_player_causes_do_not_scale() {
+        assert_eq!(
+            scale_damage_by_difficulty(10.0, DamageScaling::Never, Difficulty::Hard, true),
+            10.0
+        );
+        assert_eq!(
+            scale_damage_by_difficulty(
+                10.0,
+                DamageScaling::WhenCausedByLivingNonPlayer,
+                Difficulty::Peaceful,
+                false
+            ),
+            10.0
+        );
+        assert_eq!(
+            scale_damage_by_difficulty(
+                10.0,
+                DamageScaling::WhenCausedByLivingNonPlayer,
+                Difficulty::Hard,
+                true
+            ),
+            15.0
+        );
     }
 }
