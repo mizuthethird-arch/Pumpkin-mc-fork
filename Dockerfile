@@ -5,7 +5,8 @@ ARG TARGETVARIANT
 ARG PUMPKIN_TAG=nightly
 ARG USE_X64_V3=auto
 
-RUN apt-get -o Acquire::Retries=3 update && \
+RUN sed -i -E 's#//(archive|security)\.ubuntu\.com/#//azure.archive.ubuntu.com/#g' /etc/apt/sources.list.d/ubuntu.sources && \
+    apt-get -o Acquire::Retries=3 update && \
     DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y --no-install-recommends curl ca-certificates netcat-openbsd && \
     case "${TARGETARCH}" in \
         "amd64") \
