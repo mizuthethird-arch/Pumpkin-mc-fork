@@ -16,6 +16,7 @@ use std::sync::atomic::{AtomicBool, AtomicI8, AtomicI32, AtomicU8, AtomicU32, Or
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
+use crate::entity::ai::brain::memory::codec::{block_pos_from_tag, block_pos_to_tag};
 use crate::entity::attributes::{Modifier, ModifierOperation};
 use crate::entity::passive::abstract_horse::player_jump_pending_scale;
 use crate::plugin::api::events::enchantment::{EnchantItemEvent, PrepareItemEnchantEvent};
@@ -287,8 +288,8 @@ use pumpkin_protocol::java::client::play::{
     CPlayerSpawnPosition, CRespawn, CSetCamera, CSetContainerContent, CSetContainerProperty,
     CSetContainerSlot, CSetCursorItem, CSetExperience, CSetHealth, CSetPlayerInventory,
     CSetSelectedSlot, CSoundEffect, CStopSound, CSubtitle, CSystemChatMessage, CTabList,
-    CTitleAnimation, CTitleText, CUnloadChunk, CUpdateMobEffect, CUpdateTime, GameEvent, MapIcon,
-    MapPatch, PlayerAction, PlayerInfoFlags, PlayerSpawnData, PreviousMessage, Statistic,
+    CTitleAnimation, CTitleText, CUnloadChunk, CUpdateTime, GameEvent, MapIcon, MapPatch,
+    PlayerAction, PlayerInfoFlags, PlayerSpawnData, PreviousMessage, Statistic,
 };
 use pumpkin_protocol::java::server::play::{
     SClickSlot, SContainerButtonClick, SRenameItem, SlotActionType,
@@ -1507,7 +1508,6 @@ impl Player {
         }
 
         let cylindrical = self.watched_section.load();
-        self.clean_up_chunk_tickets(&world.level);
         if let Ok(mut sender) = self.chunk_sender.lock() {
             sender.reset();
         }
@@ -1537,6 +1537,10 @@ impl Player {
             world.remove_entities_in_chunks(&cleaned_chunks).await;
             level.clean_entity_chunks(&cleaned_chunks);
         }
+
+        // Release tickets last:
+        // Otherwise chunks can unload before live block entities are copied
+        self.clean_up_chunk_tickets(&world.level);
 
         debug!(
             "Removed player id {} from world {} ({} chunks remain cached)",
@@ -3363,6 +3367,16 @@ impl Player {
             client.tick_network_latency(self);
         }
         self.tick_shoulders();
+
+        // Vanilla ServerGamePacketListenerImpl#tick: this.lastVehicle = this.player.getRootVehicle()
+        if let ClientPlatform::Java(client) = self.client.as_ref() {
+            let root_id = self
+                .living_entity
+                .entity
+                .get_root_vehicle()
+                .map(|vehicle| vehicle.get_entity().entity_id);
+            client.last_vehicle_id.store(root_id);
+        }
 
         if self.is_spectator() {
             self.living_entity
@@ -5536,22 +5550,14 @@ impl Player {
         {
             self.release_shoulders();
         }
-        let scales_with_difficulty = match damage_type.scaling {
-            DamageScaling::Never => false,
-            DamageScaling::Always => true,
-            DamageScaling::WhenCausedByLivingNonPlayer => cause.is_some_and(|cause| {
-                cause.get_living_entity().is_some() && cause.get_player().is_none()
-            }),
-        };
-        let mut amount = amount;
-        if scales_with_difficulty {
-            amount = match self.world().level_info.load().difficulty {
-                Difficulty::Peaceful => 0.0,
-                Difficulty::Easy => (amount / 2.0 + 1.0).min(amount),
-                Difficulty::Normal => amount,
-                Difficulty::Hard => amount * 3.0 / 2.0,
-            };
-        }
+        let is_living_non_player_cause =
+            cause.is_some_and(|c| c.get_living_entity().is_some() && c.get_player().is_none());
+        let amount = scale_damage_by_difficulty(
+            amount,
+            damage_type.scaling,
+            self.world().level_info.load().difficulty,
+            is_living_non_player_cause,
+        );
         if amount == 0.0 {
             return false;
         }
@@ -5656,6 +5662,7 @@ impl Player {
         }
     }
 
+    // TODO: port vanilla `BadOmenMobEffect` (peaceful/raid level checks, player pos, no fallback).
     pub fn tick_raid_omen(&self) {
         if self.is_spectator() {
             return;
@@ -6775,39 +6782,12 @@ impl Player {
      * It won't be tracked on the server.
      */
     pub fn send_effect(&self, effect: &Effect) {
-        let mut flag: i8 = 0;
-
-        if effect.ambient {
-            flag |= 1;
-        }
-        if effect.show_particles {
-            flag |= 2;
-        }
-        if effect.show_icon {
-            flag |= 4;
-        }
-        if effect.blend {
-            flag |= 8;
-        }
-
-        let effect_id = VarInt(i32::from(effect.effect_type.id));
-        let je_packet = CUpdateMobEffect::new(
-            self.entity_id().into(),
-            effect_id,
-            effect.amplifier.into(),
-            effect.duration.into(),
-            flag,
+        let (je_packet, be_packet) = crate::entity::effect::effect_update_packets(
+            self.entity_id(),
+            effect,
+            effect.blend,
+            pumpkin_protocol::bedrock::client::CMobEffect::EVENT_ADD,
         );
-        let be_packet = pumpkin_protocol::bedrock::client::CMobEffect {
-            target_runtime_id: VarULong(self.entity_id() as u64),
-            event_id: pumpkin_protocol::bedrock::client::CMobEffect::EVENT_ADD,
-            effect_id: VarInt(effect.effect_type.to_bedrock_id()),
-            effect_amplifier: VarInt(i32::from(effect.amplifier)),
-            show_particles: effect.show_particles,
-            effect_duration_ticks: VarInt(effect.duration),
-            tick: VarULong(0),
-            ambient: effect.ambient,
-        };
         self.try_enqueue_packet_editioned(&je_packet, &be_packet);
     }
 
@@ -8510,6 +8490,9 @@ impl EntityBase for Player {
             "spawn_extra_particles_on_fall",
             self.spawn_extra_particles_on_fall.load(Ordering::Relaxed),
         );
+        if let Some(pos) = self.raid_omen_position.load() {
+            nbt.put("raid_omen_position", block_pos_to_tag(pos));
+        }
         nbt.put_bool(
             "HasPlayedBefore",
             self.has_played_before.load(Ordering::Relaxed),
@@ -8646,6 +8629,8 @@ impl EntityBase for Player {
                 .unwrap_or(false),
             Ordering::Relaxed,
         );
+        self.raid_omen_position
+            .store(nbt.get("raid_omen_position").and_then(block_pos_from_tag));
 
         let gamemode = nbt
             .get_int("playerGameType")
@@ -10129,5 +10114,85 @@ mod tests {
         write_last_death_location(&mut nbt, &"Not A Valid Dimension!".to_string(), &pos);
 
         assert_eq!(read_last_death_location(&nbt), None);
+    }
+}
+
+
+fn scale_damage_by_difficulty(
+    amount: f32,
+    scaling: DamageScaling,
+    difficulty: Difficulty,
+    is_living_non_player_cause: bool,
+) -> f32 {
+    let scales = match scaling {
+        DamageScaling::Never => false,
+        DamageScaling::Always => true,
+        DamageScaling::WhenCausedByLivingNonPlayer => is_living_non_player_cause,
+    };
+    if !scales {
+        return amount;
+    }
+    match difficulty {
+        Difficulty::Peaceful => 0.0,
+        Difficulty::Easy => (amount / 2.0 + 1.0).min(amount),
+        Difficulty::Normal => amount,
+        Difficulty::Hard => amount * 3.0 / 2.0,
+    }
+}
+
+#[cfg(test)]
+mod difficulty_scaling_tests {
+    use super::scale_damage_by_difficulty;
+    use pumpkin_data::damage::DamageScaling;
+    use pumpkin_util::Difficulty;
+
+    #[test]
+    fn scales_always_by_difficulty() {
+        assert_eq!(
+            scale_damage_by_difficulty(10.0, DamageScaling::Always, Difficulty::Peaceful, false),
+            0.0
+        );
+        assert_eq!(
+            scale_damage_by_difficulty(10.0, DamageScaling::Always, Difficulty::Easy, false),
+            6.0
+        );
+        assert_eq!(
+            scale_damage_by_difficulty(1.0, DamageScaling::Always, Difficulty::Easy, false),
+            1.0
+        );
+        assert_eq!(
+            scale_damage_by_difficulty(10.0, DamageScaling::Always, Difficulty::Normal, false),
+            10.0
+        );
+        assert_eq!(
+            scale_damage_by_difficulty(10.0, DamageScaling::Always, Difficulty::Hard, false),
+            15.0
+        );
+    }
+
+    #[test]
+    fn never_and_non_living_player_causes_do_not_scale() {
+        assert_eq!(
+            scale_damage_by_difficulty(10.0, DamageScaling::Never, Difficulty::Hard, true),
+            10.0
+        );
+        assert_eq!(
+            scale_damage_by_difficulty(
+                10.0,
+                DamageScaling::WhenCausedByLivingNonPlayer,
+                Difficulty::Peaceful,
+                false
+            ),
+            10.0
+        );
+        assert_eq!(
+            scale_damage_by_difficulty(
+                10.0,
+                DamageScaling::WhenCausedByLivingNonPlayer,
+                Difficulty::Hard,
+                true
+            ),
+            15.0
+        );
     }
 }

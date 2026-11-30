@@ -26,6 +26,7 @@ use serde::{Deserialize, Deserializer};
 use tokio::task::JoinHandle;
 
 use thiserror::Error;
+use tracing::warn;
 use uuid::Uuid;
 pub mod authentication;
 pub mod bedrock;
@@ -483,6 +484,7 @@ pub async fn can_not_join(
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         if ops.get_entry(&profile.id).is_none() && !whitelist.is_whitelisted(profile) {
+            warn!("Player {} is not whitelisted", profile.name);
             return Some(TextComponent::translate_cross(
                 translation::java::MULTIPLAYER_DISCONNECT_NOT_WHITELISTED,
                 translation::java::MULTIPLAYER_DISCONNECT_NOT_WHITELISTED,
