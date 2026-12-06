@@ -1,6 +1,6 @@
 # Build baseline
 
-Status: partial. CI numbers are measured. Local clean and incremental numbers are pending.
+Status: CI baseline. CI numbers are the baseline for P00. Local clean and incremental numbers are not recorded.
 
 ## Machine
 
@@ -17,7 +17,7 @@ Status: partial. CI numbers are measured. Local clean and incremental numbers ar
 
 ## Clean and incremental build (local)
 
-Not measured yet. The build script of `pumpkin-data` downloads the vanilla datapack from `piston-meta.mojang.com`. The build sandbox proxy returns HTTP 403 for that host, so the local build stops before compiling. Local clean and incremental times need either network access to that host or `PUMPKIN_MINECRAFT_SERVER_JAR` pointing to a local server jar.
+Local numbers are not recorded. The build script of `pumpkin-data` downloads the vanilla datapack from `piston-meta.mojang.com`. The build sandbox proxy returns HTTP 403 for that host, so the local build stops before compiling. Local clean and incremental times need either network access to that host or `PUMPKIN_MINECRAFT_SERVER_JAR` pointing to a local server jar.
 
 ## Top 10 crates by build time
 
