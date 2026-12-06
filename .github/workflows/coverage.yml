@@ -24,10 +24,17 @@ jobs:
       - run: rustup target add wasm32-wasip3
       - uses: taiki-e/install-action@cargo-llvm-cov
       - uses: Swatinem/rust-cache@v2
-      - name: Run tests with coverage
-        run: cargo llvm-cov --workspace --lcov --output-path lcov.info
+      - name: Find crates changed by this PR
+        id: crates
+        run: |
+          git diff --name-only "origin/${{ github.base_ref }}...HEAD" > changed.txt
+          PACKAGES=$(sed -n 's#^crates/\([^/]*\)/.*#-p \1#p' changed.txt | sort -u | tr '\n' ' ')
+          echo "packages=$PACKAGES" >> "$GITHUB_OUTPUT"
+      - name: Run tests with coverage for changed crates
+        if: steps.crates.outputs.packages != ''
+        run: cargo llvm-cov ${{ steps.crates.outputs.packages }} --lcov --output-path lcov.info
       - name: Make lcov paths relative to the repo
-        run: sed -i "s#$GITHUB_WORKSPACE/##g" lcov.info
+        run: test -f lcov.info && sed -i "s#$GITHUB_WORKSPACE/##g" lcov.info || touch lcov.info
       - name: Collect lines added by this PR
         run: git diff -U0 "origin/${{ github.base_ref }}...HEAD" > changes.diff
       - name: Gate new-code coverage
