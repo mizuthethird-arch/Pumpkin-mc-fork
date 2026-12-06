@@ -1,0 +1,22 @@
+name: Temporary flaky test loop
+on:
+  push:
+    branches:
+      - bug/flaky-tick-tests
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the core unit tests
+        run: cargo test -p pumpkin-core --lib --no-run
+      - name: Run each flaky test 200 times
+        run: |
+          for t in entity::ai::goal::avoid_entity::tests::creeper_starts_fleeing_a_spawned_ocelot_within_vanilla_retry_window entity::passive::panda::tests::a_panda_with_an_item_sits_and_eats_through_the_real_tick; do
+            pass=0; fail=0
+            for i in $(seq 1 200); do
+              if cargo test -p pumpkin-core --lib "$t" -- --exact --quiet >/dev/null 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); fi
+            done
+            echo "LOOP $t pass=$pass fail=$fail"
+          done
