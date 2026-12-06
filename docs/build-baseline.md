@@ -21,4 +21,19 @@ Local numbers are not recorded. The build script of `pumpkin-data` downloads the
 
 ## Top 10 crates by build time
 
-Not available yet. The timing HTML is produced on the CI runner and is not uploaded as an artifact. Adding an artifact upload step would unblock this table.
+Source: CI run 47687347069 (job build-timings, head 77dedc9). The timing report is uploaded as the `cargo-timing` artifact, and the job prints this table to its log. Times are the sum of unit durations per crate name, in seconds.
+
+| Rank | Crate | Seconds |
+|---|---|---|
+| 1 | pumpkin-core | 130.24 |
+| 2 | pumpkin-wasm-host-v0_1 | 86.39 |
+| 3 | pumpkin-wasm-host-v0_2 | 81.32 |
+| 4 | pumpkin-data | 71.75 |
+| 5 | cranelift-codegen | 34.63 |
+| 6 | pumpkin-codegen | 26.15 |
+| 7 | wasmparser | 25.03 |
+| 8 | pumpkin-plugin-api | 22.15 |
+| 9 | pumpkin-world | 22.06 |
+| 10 | pumpkin-plugin-api-v0_2 | 20.32 |
+
+Build wall time in the same run: `Finished dev profile [unoptimized] target(s) in 5m 52s`.
