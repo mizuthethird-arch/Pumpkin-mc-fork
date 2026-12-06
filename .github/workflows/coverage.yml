@@ -21,6 +21,7 @@ jobs:
           fetch-depth: 0
           submodules: recursive
       - run: rustup default stable && rustup component add llvm-tools-preview
+      - run: rustup target add wasm32-wasip3
       - uses: taiki-e/install-action@cargo-llvm-cov
       - uses: Swatinem/rust-cache@v2
       - name: Run tests with coverage
