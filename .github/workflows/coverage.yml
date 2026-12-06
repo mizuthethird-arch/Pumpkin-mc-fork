@@ -1,0 +1,33 @@
+name: Coverage gate
+
+on:
+  pull_request:
+    branches:
+      - dev
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  new-code-coverage:
+    name: New code line coverage >= 80%
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - run: rustup default stable && rustup component add llvm-tools-preview
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - uses: Swatinem/rust-cache@v2
+      - name: Run tests with coverage
+        run: cargo llvm-cov --workspace --lcov --output-path lcov.info
+      - name: Make lcov paths relative to the repo
+        run: sed -i "s#$GITHUB_WORKSPACE/##g" lcov.info
+      - name: Collect lines added by this PR
+        run: git diff -U0 "origin/${{ github.base_ref }}...HEAD" > changes.diff
+      - name: Gate new-code coverage
+        run: python3 .github/scripts/coverage_gate.py --lcov lcov.info --diff changes.diff
