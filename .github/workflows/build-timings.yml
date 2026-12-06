@@ -13,6 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Build with timings
+        run: cargo build --timings
+
       - name: Verify cargo timing report exists
         run: |
           test -f target/cargo-timings/cargo-timing.html
