@@ -323,6 +323,7 @@ mod tests {
 
     #[tokio::test]
     async fn creeper_starts_fleeing_a_spawned_ocelot_within_vanilla_retry_window() -> TestResult {
+        crate::entity::mob::random::seed_mob_random_for_tests(1);
         let folder = tempfile::tempdir()?;
         let world = world(&folder);
         stone_floor(&world);

@@ -61,7 +61,6 @@ pub mod blaze;
 pub mod breeze;
 pub mod cave_spider;
 pub mod conversion;
-pub(crate) mod random;
 pub mod creaking;
 pub mod creeper;
 pub mod crossbow_attack_mob;
@@ -86,6 +85,7 @@ pub mod piglin_ai;
 pub mod piglin_brute;
 pub mod pillager;
 pub mod raider;
+pub(crate) mod random;
 pub mod ravager;
 pub mod shulker;
 pub mod silverfish;
@@ -1580,8 +1580,8 @@ pub trait Mob: EntityBase + Send + Sync {
         false
     }
 
-    fn get_random(&self) -> rand::rngs::ThreadRng {
-        rand::rng()
+    fn get_random(&self) -> rand::rngs::StdRng {
+        random::next_mob_rng()
     }
 
     /// Vanilla `LivingEntity.onClimbable`. Override for spiders (always their climb
