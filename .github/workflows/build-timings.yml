@@ -1,0 +1,21 @@
+name: Build Timings
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-timings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build with timings
+        run: cargo build --timings
+
+      - name: Verify cargo timing report exists
+        run: |
+          test -f target/cargo-timings/cargo-timing.html
