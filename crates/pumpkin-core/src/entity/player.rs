@@ -10117,7 +10117,6 @@ mod tests {
     }
 }
 
-
 fn scale_damage_by_difficulty(
     amount: f32,
     scaling: DamageScaling,
