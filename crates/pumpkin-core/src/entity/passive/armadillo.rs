@@ -3,6 +3,7 @@ use std::sync::{
     atomic::{AtomicI32, AtomicU32, Ordering},
 };
 
+use crate::entity::mob::random::next_mob_rng;
 use pumpkin_data::BlockState;
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::game_event::GameEvent;
@@ -14,7 +15,7 @@ use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_protocol::codec::var_int::VarInt;
 use pumpkin_util::math::position::BlockPos;
 use rand::RngExt;
-use rand::rngs::ThreadRng;
+use rand::rngs::StdRng;
 
 use crate::entity::{
     Entity, EntityBase,
@@ -44,7 +45,7 @@ pub const BRUSH_DURABILITY_COST: i32 = 16;
 /// Vanilla `getMaxHeadYRot` while it is not rolled up.
 const MAX_HEAD_Y_ROT: f32 = 32.0;
 
-fn pick_next_scute_drop_time(random: &mut ThreadRng) -> i32 {
+fn pick_next_scute_drop_time(random: &mut StdRng) -> i32 {
     random.random_range(0..SCUTE_DROP_TICKS) + SCUTE_DROP_TICKS
 }
 
@@ -144,7 +145,7 @@ impl ArmadilloEntity {
             ageable_data: AgeableData::default(),
             state: AtomicI32::new(ArmadilloState::Idle.id()),
             in_state_ticks: AtomicU32::new(0),
-            scute_time: AtomicI32::new(pick_next_scute_drop_time(&mut rand::rng())),
+            scute_time: AtomicI32::new(pick_next_scute_drop_time(&mut next_mob_rng())),
         })
     }
 

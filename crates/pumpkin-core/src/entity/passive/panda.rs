@@ -1296,6 +1296,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_panda_with_an_item_sits_and_eats_through_the_real_tick() -> TestResult {
+        crate::entity::mob::random::seed_mob_random_for_tests(1);
         let folder = tempfile::tempdir()?;
         let world = world(&folder);
         stone_floor(&world);
