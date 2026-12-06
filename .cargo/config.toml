@@ -1,0 +1,4 @@
+# Use mold as the linker on Linux x86_64 for faster links.
+# Install mold first (for example `sudo apt-get install mold`). See CONTRIBUTING.md.
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-C", "link-arg=-fuse-ld=mold"]
