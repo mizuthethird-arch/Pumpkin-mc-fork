@@ -6,6 +6,11 @@ We appreciate your interest in contributing to Pumpkin! This document outlines t
 
 The easiest way to get started is by asking for help in [our Discord server](https://discord.gg/wT8XjrjKkf).
 
+### Faster local builds
+
+- Linux x86_64 links with [mold](https://github.com/rui314/mold). `.cargo/config.toml` passes `-fuse-ld=mold`, so install mold first (for example `sudo apt-get install mold`). Without mold, remove the `[target.x86_64-unknown-linux-gnu]` section from `.cargo/config.toml` in your local checkout; do not commit that change.
+- CI builds use [sccache](https://github.com/mozilla/sccache) through `RUSTC_WRAPPER`. To use it locally, install sccache and set `RUSTC_WRAPPER=sccache`.
+
 ### How to Contribute
 
 There are several ways you can contribute to Pumpkin:
