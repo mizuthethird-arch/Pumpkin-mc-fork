@@ -1,0 +1,41 @@
+name: Coverage gate
+
+on:
+  pull_request:
+    branches:
+      - dev
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  new-code-coverage:
+    name: New code line coverage >= 80%
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - run: rustup default stable && rustup component add llvm-tools-preview
+      - run: rustup target add wasm32-wasip3
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - uses: Swatinem/rust-cache@v2
+      - name: Find crates changed by this PR
+        id: crates
+        run: |
+          git diff --name-only "origin/${{ github.base_ref }}...HEAD" > changed.txt
+          PACKAGES=$(sed -n 's#^crates/\([^/]*\)/.*#-p \1#p' changed.txt | sort -u | tr '\n' ' ')
+          echo "packages=$PACKAGES" >> "$GITHUB_OUTPUT"
+      - name: Run tests with coverage for changed crates
+        if: steps.crates.outputs.packages != ''
+        run: cargo llvm-cov ${{ steps.crates.outputs.packages }} --lcov --output-path lcov.info
+      - name: Make lcov paths relative to the repo
+        run: test -f lcov.info && sed -i "s#$GITHUB_WORKSPACE/##g" lcov.info || touch lcov.info
+      - name: Collect lines added by this PR
+        run: git diff -U0 "origin/${{ github.base_ref }}...HEAD" > changes.diff
+      - name: Gate new-code coverage
+        run: python3 .github/scripts/coverage_gate.py --lcov lcov.info --diff changes.diff
