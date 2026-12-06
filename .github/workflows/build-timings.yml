@@ -13,6 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verify fast linker is configured for Linux x86_64
+        run: |
+          grep -q 'fuse-ld=mold' .cargo/config.toml
+
       - name: Build with timings
         run: cargo build --timings
 
