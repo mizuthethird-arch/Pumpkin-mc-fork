@@ -61,6 +61,7 @@ pub mod blaze;
 pub mod breeze;
 pub mod cave_spider;
 pub mod conversion;
+pub(crate) mod random;
 pub mod creaking;
 pub mod creeper;
 pub mod crossbow_attack_mob;
