@@ -1,0 +1,26 @@
+name: Temporary plugin test loop
+on:
+  push:
+    branches:
+      - bug/flaky-tick-tests
+jobs:
+  loop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the core unit tests
+        run: cargo test -p pumpkin-core --lib --no-run
+      - name: Run the plugin test 100 times
+        shell: bash
+        run: |
+          t="plugin::tests::child_of_an_unloading_owner_goes_to_another_loader"
+          pass=0; fail=0
+          for i in $(seq 1 100); do
+            if cargo test -p pumpkin-core --lib "$t" -- --exact --quiet >/dev/null 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); fi
+          done
+          echo "LOOP ${{ matrix.os }} $t pass=$pass fail=$fail"
