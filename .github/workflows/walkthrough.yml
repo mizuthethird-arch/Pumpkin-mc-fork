@@ -1,0 +1,20 @@
+name: Walkthrough check
+
+on:
+  pull_request:
+    branches:
+      - dev
+  workflow_dispatch:
+
+jobs:
+  walkthrough-sections:
+    name: Phase walkthrough has required sections
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Unit tests for the checker
+        working-directory: .github/scripts
+        run: python3 -m unittest test_check_walkthrough
+      - name: Check docs/walkthroughs/P00.md
+        run: python3 .github/scripts/check_walkthrough.py docs/walkthroughs/P00.md
