@@ -128,19 +128,23 @@ fn golden_retracted_piston_is_movable() {
 // Vanilla: slime block and honey block are the only sticky blocks.
 #[test]
 fn golden_only_slime_and_honey_are_sticky() {
-    assert!(PistonHandler::is_block_sticky(&Block::SLIME_BLOCK));
-    assert!(PistonHandler::is_block_sticky(&Block::HONEY_BLOCK));
-    assert!(!PistonHandler::is_block_sticky(&Block::STONE));
+    assert!(PistonHandler::<TestWorld>::is_block_sticky(
+        &Block::SLIME_BLOCK
+    ));
+    assert!(PistonHandler::<TestWorld>::is_block_sticky(
+        &Block::HONEY_BLOCK
+    ));
+    assert!(!PistonHandler::<TestWorld>::is_block_sticky(&Block::STONE));
 }
 
 // Vanilla: honey and slime do not stick to each other, in either order.
 #[test]
 fn golden_honey_and_slime_do_not_stick() {
-    assert!(!PistonHandler::is_adjacent_block_stuck(
+    assert!(!PistonHandler::<TestWorld>::is_adjacent_block_stuck(
         &Block::HONEY_BLOCK,
         &Block::SLIME_BLOCK,
     ));
-    assert!(!PistonHandler::is_adjacent_block_stuck(
+    assert!(!PistonHandler::<TestWorld>::is_adjacent_block_stuck(
         &Block::SLIME_BLOCK,
         &Block::HONEY_BLOCK,
     ));
@@ -149,15 +153,15 @@ fn golden_honey_and_slime_do_not_stick() {
 // Vanilla: slime or honey sticks to any other pushable block.
 #[test]
 fn golden_sticky_block_sticks_to_stone() {
-    assert!(PistonHandler::is_adjacent_block_stuck(
+    assert!(PistonHandler::<TestWorld>::is_adjacent_block_stuck(
         &Block::SLIME_BLOCK,
         &Block::STONE,
     ));
-    assert!(PistonHandler::is_adjacent_block_stuck(
+    assert!(PistonHandler::<TestWorld>::is_adjacent_block_stuck(
         &Block::HONEY_BLOCK,
         &Block::STONE,
     ));
-    assert!(PistonHandler::is_adjacent_block_stuck(
+    assert!(PistonHandler::<TestWorld>::is_adjacent_block_stuck(
         &Block::STONE,
         &Block::SLIME_BLOCK,
     ));
@@ -166,7 +170,7 @@ fn golden_sticky_block_sticks_to_stone() {
 // Vanilla: two plain blocks never stick together.
 #[test]
 fn golden_plain_blocks_do_not_stick() {
-    assert!(!PistonHandler::is_adjacent_block_stuck(
+    assert!(!PistonHandler::<TestWorld>::is_adjacent_block_stuck(
         &Block::STONE,
         &Block::STONE,
     ));
