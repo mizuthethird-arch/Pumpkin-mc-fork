@@ -18,10 +18,6 @@ impl TestWorld {
     pub fn set_block(&mut self, pos: BlockPos, block: &'static Block) {
         self.blocks.insert(pos, block.default_state.id);
     }
-
-    pub fn set_state(&mut self, pos: BlockPos, state_id: BlockStateId) {
-        self.blocks.insert(pos, state_id);
-    }
 }
 
 impl BlockAccessor for TestWorld {
