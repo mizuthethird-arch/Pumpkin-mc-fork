@@ -313,7 +313,7 @@ pub fn try_move(world: &Arc<World>, _block: &Block, block_pos: &BlockPos) {
     let should_extent = should_extend(world, block_pos, dir);
 
     if should_extent && !props.extended {
-        if PistonHandler::new(world, *block_pos, dir, true).calculate_push() {
+        if PistonHandler::new(world.as_ref(), *block_pos, dir, true).calculate_push() {
             world.add_synced_block_event(*block_pos, 0, dir.to_index());
         }
     } else if !should_extent && props.extended {
@@ -357,7 +357,7 @@ fn move_piston(
             BlockFlags::FORCE_STATE,
         );
     }
-    let mut handler = PistonHandler::new(world, *block_pos, dir, extend);
+    let mut handler = PistonHandler::new(world.as_ref(), *block_pos, dir, extend);
     if !handler.calculate_push() {
         return false;
     }
