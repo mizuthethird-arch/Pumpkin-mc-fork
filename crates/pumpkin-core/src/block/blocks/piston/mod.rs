@@ -3,8 +3,7 @@ use pumpkin_data::Block;
 use pumpkin_data::BlockDirection;
 use pumpkin_data::block_state::PistonBehavior;
 use pumpkin_util::math::position::BlockPos;
-
-use crate::world::World;
+use pumpkin_world::world::BlockAccessor;
 
 #[expect(clippy::module_inception)]
 pub mod piston;
@@ -13,11 +12,13 @@ pub mod piston_head;
 
 #[cfg(test)]
 mod golden_tests;
+#[cfg(test)]
+mod test_world;
 
 const MAX_MOVABLE_BLOCKS: usize = 12;
 
-pub struct PistonHandler<'a> {
-    world: &'a World,
+pub struct PistonHandler<'a, W: BlockAccessor + ?Sized> {
+    world: &'a W,
     pos_from: BlockPos,
     retracted: bool,
     pos_to: BlockPos,
@@ -27,8 +28,8 @@ pub struct PistonHandler<'a> {
     piston_direction: BlockDirection,
 }
 
-impl<'a> PistonHandler<'a> {
-    pub fn new(world: &'a World, pos: BlockPos, dir: BlockDirection, retracted: bool) -> Self {
+impl<'a, W: BlockAccessor + ?Sized> PistonHandler<'a, W> {
+    pub fn new(world: &'a W, pos: BlockPos, dir: BlockDirection, retracted: bool) -> Self {
         let motion_direction;
         let pos_to = if retracted {
             motion_direction = dir;
